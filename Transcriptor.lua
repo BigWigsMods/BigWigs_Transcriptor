@@ -18,6 +18,14 @@ local tonumber, ceil, floor = tonumber, math.ceil, math.floor
 local logging = nil
 local timer = nil
 
+local defaultInstances = {}
+for id in next, BigWigsLoader.currentExpansion.zones do
+	defaultInstances[id] = true
+end
+for id in next, BigWigsLoader.currentExpansion.currentSeason do
+	defaultInstances[id] = true
+end
+
 local temp = {}
 local function quartiles(t)
 	wipe(temp)
@@ -173,7 +181,7 @@ plugin.defaultDB = {
 }
 plugin.defaultGlobalDB = {
 	enable = "none",
-	instances = {},
+	instances = defaultInstances,
 	onpull = false,
 	details = false,
 	delete = false,
@@ -307,6 +315,49 @@ do
 		end
 	end
 
+	local instanceValues = nil
+	-- local instanceSorting = nil
+	local function getInstanceValues()
+		if instanceValues then
+			return instanceValues
+		end
+
+
+		instanceValues = {}
+		-- instanceSorting = {}
+
+		for id in next, defaultInstances do
+			local name = GetRealZoneText(id)
+			if name and name ~= "" then
+				instanceValues[id] = name
+				-- instanceSorting[#instanceSorting + 1] = name
+			end
+		end
+
+		local currentExpansion = BigWigsLoader.currentExpansion.littleWigsName
+		for id, addon in next, BigWigsLoader.zoneTbl do
+			if addon == currentExpansion and not instanceValues[id] then
+				local name = GetRealZoneText(id)
+				if name and name ~= "" then
+					instanceValues[id] = name
+					-- instanceSorting[#instanceSorting + 1] = name
+				end
+			end
+		end
+
+		-- table.sort(instanceSorting, function(a, b)
+		-- 	local raids = BigWigsLoader.currentExpansion.zones
+		-- 	if raids[a] and not raids[b] then
+		-- 		return true
+		-- 	elseif not raids[a] and raids[b] then
+		-- 		return false
+		-- 	end
+		-- 	return a < b
+		-- end)
+
+		return instanceValues
+	end
+
 	function GetOptions()
 		local logs = Transcriptor:GetAll()
 		local count = 0
@@ -355,19 +406,8 @@ do
 					set = function(_, key, value)
 						plugin.db.global.instances[key] = value or nil
 					end,
-					values = function()
-						local values = {}
-						if not Transcriptor.INSTANCES then
-							return values
-						end
-						for id in next, Transcriptor.INSTANCES do
-							local zone = GetRealZoneText(id)
-							if zone and zone ~= "" then
-								values[id] = zone -- or id
-							end
-						end
-						return values
-					end,
+					values = getInstanceValues,
+					-- sorting = function() return instanceSorting end, -- XXX select only?
 					disabled = function()
 						return plugin.db.global.enable ~= "instance"
 					end,
