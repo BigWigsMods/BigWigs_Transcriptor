@@ -76,6 +76,10 @@ local diffShort = {
 	[24] = "5TW",
 	[198] = "10N",
 	[215] = "20N",
+	[242] = "20N",
+	[243] = "10N",
+	[255] = "20N",
+	[256] = "10N",
 }
 
 local function parseLogInfo(logName, log)
