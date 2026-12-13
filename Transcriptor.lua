@@ -393,6 +393,8 @@ do
 						instance = L["Specific Instances"],
 					},
 					sorting = { "none", "all", "raid", "party", "instance" },
+					width = "relative",
+					relWidth = 0.3,
 					order = 2,
 				},
 				instances = {
@@ -403,15 +405,13 @@ do
 							return plugin.db.global.instances[key]
 						end
 					end,
-					set = function(_, key, value)
-						plugin.db.global.instances[key] = value or nil
-					end,
+					set = function(_, key, value) plugin.db.global.instances[key] = value or nil end,
 					values = getInstanceValues,
 					-- sorting = function() return instanceSorting end, -- XXX select only?
-					disabled = function()
-						return plugin.db.global.enable ~= "instance"
-					end,
+					disabled = function() return plugin.db.global.enable ~= "instance" end,
 					control = "Dropdown",
+					width = "relative",
+					relWidth = 0.6,
 					order = 3,
 				},
 				onpull = {
@@ -420,6 +420,8 @@ do
 					desc = L["Start Transcriptor logging from a pull timer at two seconds remaining."],
 					get = get,
 					set = set_reboot,
+					width = "relative",
+					relWidth = 0.3,
 					order = 4,
 				},
 				delete = {
@@ -428,6 +430,8 @@ do
 					desc = L["Automatically delete logs shorter than 30 seconds."],
 					get = get,
 					set = set,
+					width = "relative",
+					relWidth = 0.3,
 					order = 5,
 				},
 				keepone = {
@@ -436,6 +440,8 @@ do
 					desc = L["Only keep a log for the longest attempt or latest kill of an encounter."],
 					get = get,
 					set = set,
+					width = "relative",
+					relWidth = 0.3,
 					order = 6,
 				},
 				details = {
@@ -444,22 +450,24 @@ do
 					desc = L["Include some spell stats and the time between casts in the log tooltip when available."],
 					get = get,
 					set = set,
+					width = "relative",
+					relWidth = 0.3,
 					order = 7,
 				},
 				clear = {
 					type = "execute",
 					name = L["Clear All"],
 					func = delete,
-					width = "full",
 					hidden = function() return not next(logs) end,
+					width = "full",
 					order = 8,
 				},
 				size = {
 					type = "description",
 					name = L["Stored logs (%s / %s) - Click to delete"]:format(count, mem),
 					fontSize = "medium",
-					width = "full",
 					hidden = function() return not next(logs) end,
+					width = "full",
 					order = 9,
 				},
 				-- part of the zone tree
