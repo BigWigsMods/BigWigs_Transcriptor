@@ -364,6 +364,13 @@ do
 			return instanceValues[a] < instanceValues[b]
 		end)
 
+		-- mark current season dungeons
+		for id in next, rank do
+			if BigWigsLoader.currentExpansion.currentSeason[id] then
+				instanceValues[id] = "•" .. instanceValues[id]
+			end
+		end
+
 		return instanceValues
 	end
 
