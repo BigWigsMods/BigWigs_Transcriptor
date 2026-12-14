@@ -158,8 +158,8 @@ L["Show spell cast details"] = true
 L["Include some spell stats and the time between casts in the log tooltip when available."] = true
 L["Delete short logs"] = true
 L["Automatically delete logs shorter than 30 seconds."] = true
-L["Keep one log per fight"] = true
-L["Only keep a log for the longest attempt or latest kill of an encounter."] = true
+L["Logs to keep per fight"] = true
+L["Number of logs to keep for each encounter and difficulty, preferring the latest kills and then the longest attempts. Set to 0 to keep all logs."] = true
 L["Stored logs (%s / %s) - Click to delete"] = true
 L["No logs recorded"] = true
 L["%d stored events over %.01f seconds. %s"] = true
@@ -185,7 +185,7 @@ plugin.defaultGlobalDB = {
 	onpull = false,
 	details = false,
 	delete = false,
-	keepone = false,
+	keep = BigWigsLoader.isTestBuild and 5 or 2,
 }
 
 local GetOptions
@@ -434,12 +434,13 @@ do
 					relWidth = 0.3,
 					order = 5,
 				},
-				keepone = {
-					type = "toggle",
-					name = L["Keep one log per fight"],
-					desc = L["Only keep a log for the longest attempt or latest kill of an encounter."],
+				keep = {
+					type = "range",
+					name = L["Logs to keep per fight"],
+					desc = L["Number of logs to keep for each encounter and difficulty, preferring the latest kills and then the longest attempts. Set to 0 to keep all logs."],
 					get = get,
 					set = set,
+					min = 0, softMax = 10, max = 50, step = 1,
 					width = "relative",
 					relWidth = 0.3,
 					order = 6,
@@ -712,40 +713,30 @@ function plugin:Stop(silent)
 		end
 	end
 
-	if self.db.global.keepone and logName then
-		local log = Transcriptor:Get(logName)
-		local encounter, _, _, _, isWin = parseLogInfo(logName, log)
-		if isWin then
-			-- delete previous logs
-			for name, storedLog in next, Transcriptor:GetAll() do
-				local e = parseLogInfo(name, storedLog)
-				if name ~= logName and e == encounter then
-					Transcriptor:Clear(name)
-				end
-			end
-		else
-			-- keep the longest attempt or last kill
+	local keep = self.db.global.keep
+	if keep > 0 and logName then
+		-- encounter is "zone - boss (difficulty)", so this groups per difficulty
+		local encounter = parseLogInfo(logName, Transcriptor:Get(logName))
+		if encounter then
 			local encounterLogs = {}
-			local lastWin, lastWinTime = nil, nil
-			local longLog, longLogTime = nil, nil
 			for name, storedLog in next, Transcriptor:GetAll() do
 				local e, t, _, _, k, d = parseLogInfo(name, storedLog)
 				if e == encounter then
-					encounterLogs[name] = true
-					if k and (not lastWin or t > lastWinTime) then
-						lastWin = name
-						lastWinTime = t
-					end
-					if not longLog or d > longLogTime then
-						longLog = name
-						longLogTime = d
-					end
+					encounterLogs[#encounterLogs + 1] = { name = name, time = t, killed = k, duration = d }
 				end
 			end
-			local winner = lastWin or longLog
-			for name in next, encounterLogs do
-				if name ~= winner then
-					Transcriptor:Clear(name)
+			if #encounterLogs > keep then
+				-- keep the latest kills, then the longest attempts
+				sort(encounterLogs, function(a, b)
+					if a.killed ~= b.killed then
+						return a.killed
+					elseif a.killed then
+						return a.time > b.time
+					end
+					return a.duration > b.duration
+				end)
+				for i = keep + 1, #encounterLogs do
+					Transcriptor:Clear(encounterLogs[i].name)
 				end
 			end
 		end
