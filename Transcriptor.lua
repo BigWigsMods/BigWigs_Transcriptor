@@ -316,7 +316,7 @@ do
 	end
 
 	local instanceValues = nil
-	-- local instanceSorting = nil
+	local instanceSorting = nil
 	local function getInstanceValues()
 		if instanceValues then
 			return instanceValues
@@ -324,13 +324,13 @@ do
 
 
 		instanceValues = {}
-		-- instanceSorting = {}
+		instanceSorting = {}
 
 		for id in next, defaultInstances do
 			local name = GetRealZoneText(id)
 			if name and name ~= "" then
 				instanceValues[id] = name
-				-- instanceSorting[#instanceSorting + 1] = name
+				instanceSorting[#instanceSorting + 1] = id
 			end
 		end
 
@@ -340,20 +340,29 @@ do
 				local name = GetRealZoneText(id)
 				if name and name ~= "" then
 					instanceValues[id] = name
-					-- instanceSorting[#instanceSorting + 1] = name
+					instanceSorting[#instanceSorting + 1] = id
 				end
 			end
 		end
 
-		-- table.sort(instanceSorting, function(a, b)
-		-- 	local raids = BigWigsLoader.currentExpansion.zones
-		-- 	if raids[a] and not raids[b] then
-		-- 		return true
-		-- 	elseif not raids[a] and raids[b] then
-		-- 		return false
-		-- 	end
-		-- 	return a < b
-		-- end)
+		-- raids first, then current expansion dungeons, then seasonal dungeons from older expansions
+		local raids = BigWigsLoader.currentExpansion.zones
+		local rank = {}
+		for _, id in next, instanceSorting do
+			rank[id] = raids[id] and 1 or 2
+		end
+		for id in next, BigWigsLoader.currentExpansion.currentSeason do
+			if instanceValues[id] and not raids[id] and BigWigsLoader.zoneTbl[id] ~= currentExpansion then
+				rank[id] = 3
+			end
+		end
+
+		table.sort(instanceSorting, function(a, b)
+			if rank[a] ~= rank[b] then
+				return rank[a] < rank[b]
+			end
+			return instanceValues[a] < instanceValues[b]
+		end)
 
 		return instanceValues
 	end
@@ -407,7 +416,7 @@ do
 					end,
 					set = function(_, key, value) plugin.db.global.instances[key] = value or nil end,
 					values = getInstanceValues,
-					-- sorting = function() return instanceSorting end, -- XXX select only?
+					sorting = function() return instanceSorting end,
 					disabled = function() return plugin.db.global.enable ~= "instance" end,
 					control = "Dropdown",
 					width = "relative",
