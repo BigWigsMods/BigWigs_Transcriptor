@@ -564,6 +564,39 @@ plugin.subPanelOptions = {
 
 function plugin:OnRegister()
 	local db = self.db.global
+	local defaults = plugin.defaultGlobalDB
+
+	-- remove unknown keys and reset values of the wrong type
+	for k, v in next, db do
+		local defaultType = type(defaults[k])
+		if k == "game_version" then
+			if type(v) ~= "number" then
+				db[k] = nil
+			end
+		elseif defaultType == "nil" then
+			db[k] = nil
+		elseif type(v) ~= defaultType then
+			if defaultType == "table" then
+				db[k] = CopyTable(defaults[k])
+			else
+				db[k] = defaults[k]
+			end
+		end
+	end
+
+	local validEnable = { none = true, all = true, raid = true, party = true, instance = true }
+	if not validEnable[db.enable] then
+		db.enable = defaults.enable
+	end
+	if db.keep < 0 or db.keep ~= floor(db.keep) then
+		db.keep = defaults.keep
+	end
+	for id, value in next, db.instances do
+		if type(id) ~= "number" or value ~= true then
+			db.instances[id] = nil
+		end
+	end
+
 	if db.game_version ~= WOW_PROJECT_ID then
 		db.instances = {}
 	end

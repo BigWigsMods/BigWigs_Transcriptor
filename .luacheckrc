@@ -19,6 +19,7 @@ read_globals = {
 	"BigWigsLoader",
 	"BigWigsOptions",
 	"C_Timer",
+	"CopyTable",
 	"date",
 	"ENABLE",
 	"GameTooltip",
