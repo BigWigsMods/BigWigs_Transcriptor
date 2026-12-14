@@ -202,7 +202,7 @@ do
 
 		local duration = tonumber(log.total[numEvents]:match("^<(.-)%s")) or 0
 		local desc = L["%d stored events over %.01f seconds. %s"]:format(numEvents, duration, "")
-		if not log.TIMERS or not plugin.db.global.details then
+		if BigWigsLoader.isModern or not log.TIMERS or not plugin.db.global.details then
 			return desc
 		end
 
@@ -451,6 +451,7 @@ do
 					desc = L["Include some spell stats and the time between casts in the log tooltip when available."],
 					get = get,
 					set = set,
+					hidden = BigWigsLoader.isModern,
 					width = "relative",
 					relWidth = 0.3,
 					order = 7,
