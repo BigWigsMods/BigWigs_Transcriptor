@@ -19,8 +19,10 @@ local logging = nil
 local timer = nil
 
 local defaultInstances = {}
-for id in next, BigWigsLoader.currentExpansion.zones do
-	defaultInstances[id] = true
+for id, addon in next, BigWigsLoader.zoneTbl do
+	if addon == BigWigsLoader.currentExpansion.name or addon == BigWigsLoader.currentExpansion.littleWigsName then
+		defaultInstances[id] = true
+	end
 end
 for id in next, BigWigsLoader.currentExpansion.currentSeason do
 	defaultInstances[id] = true
@@ -322,48 +324,28 @@ do
 			return instanceValues
 		end
 
-
 		instanceValues = {}
 		instanceSorting = {}
+
+		local rank = {}
+		local numRaids, numDungeons, numSeasonal = 0, 0, 0
 
 		for id in next, defaultInstances do
 			local name = GetRealZoneText(id)
 			if name and name ~= "" then
 				instanceValues[id] = name
 				instanceSorting[#instanceSorting + 1] = id
-			end
-		end
-
-		local currentExpansion = BigWigsLoader.currentExpansion.littleWigsName
-		for id, addon in next, BigWigsLoader.zoneTbl do
-			if addon == currentExpansion and not instanceValues[id] then
-				local name = GetRealZoneText(id)
-				if name and name ~= "" then
-					instanceValues[id] = name
-					instanceSorting[#instanceSorting + 1] = id
+				local addon = BigWigsLoader.zoneTbl[id]
+				if addon == BigWigsLoader.currentExpansion.name then
+					rank[id] = 1
+					numRaids = numRaids + 1
+				elseif addon == BigWigsLoader.currentExpansion.littleWigsName then
+					rank[id] = 2
+					numDungeons = numDungeons + 1
+				else -- seasonal dungeons from older expansions
+					rank[id] = 3
+					numSeasonal = numSeasonal + 1
 				end
-			end
-		end
-
-		-- raids first, then current expansion dungeons, then seasonal dungeons from older expansions
-		local raids = BigWigsLoader.currentExpansion.zones
-		local rank = {}
-		local numRaids, numDungeons, numSeasonal = 0, 0, 0
-		for _, id in next, instanceSorting do
-			if raids[id] then
-				rank[id] = 1
-				numRaids = numRaids + 1
-			else
-				rank[id] = 3
-				numDungeons = numDungeons + 1
-			end
-		end
-		for id in next, BigWigsLoader.currentExpansion.currentSeason do
-			if instanceValues[id] and not raids[id] and BigWigsLoader.zoneTbl[id] ~= currentExpansion then
-				-- move from expansion dungeons to seasonal
-				rank[id] = 4
-				numDungeons = numDungeons - 1
-				numSeasonal = numSeasonal + 1
 			end
 		end
 
@@ -374,13 +356,6 @@ do
 			return instanceValues[a] < instanceValues[b]
 		end)
 
-		-- mark current season dungeons
-		for id in next, rank do
-			if BigWigsLoader.currentExpansion.currentSeason[id] then
-				instanceValues[id] = "•" .. instanceValues[id]
-			end
-		end
-
 		-- add section headers
 		local BW_L = BigWigsAPI:GetLocale("BigWigs")
 		local dungeonsIndex = numRaids + 1
@@ -388,6 +363,12 @@ do
 		if numSeasonal > 0 then
 			instanceValues._seasonal = BW_L.seasonal_dungeons_section
 			table.insert(instanceSorting, seasonalIndex, "_seasonal")
+			-- mark all seasonal dungeons
+			for id in next, rank do
+				if BigWigsLoader.currentExpansion.currentSeason[id] then
+					instanceValues[id] = "•" .. instanceValues[id]
+				end
+			end
 		end
 		if numDungeons > 0 then
 			instanceValues._dungeons = BW_L.expansion_dungeons_section
