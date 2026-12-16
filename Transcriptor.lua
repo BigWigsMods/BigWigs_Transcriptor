@@ -348,12 +348,22 @@ do
 		-- raids first, then current expansion dungeons, then seasonal dungeons from older expansions
 		local raids = BigWigsLoader.currentExpansion.zones
 		local rank = {}
+		local numRaids, numDungeons, numSeasonal = 0, 0, 0
 		for _, id in next, instanceSorting do
-			rank[id] = raids[id] and 1 or 2
+			if raids[id] then
+				rank[id] = 1
+				numRaids = numRaids + 1
+			else
+				rank[id] = 3
+				numDungeons = numDungeons + 1
+			end
 		end
 		for id in next, BigWigsLoader.currentExpansion.currentSeason do
 			if instanceValues[id] and not raids[id] and BigWigsLoader.zoneTbl[id] ~= currentExpansion then
-				rank[id] = 3
+				-- move from expansion dungeons to seasonal
+				rank[id] = 4
+				numDungeons = numDungeons - 1
+				numSeasonal = numSeasonal + 1
 			end
 		end
 
@@ -371,7 +381,49 @@ do
 			end
 		end
 
+		-- add section headers
+		local BW_L = BigWigsAPI:GetLocale("BigWigs")
+		local dungeonsIndex = numRaids + 1
+		local seasonalIndex = dungeonsIndex + numDungeons
+		if numSeasonal > 0 then
+			instanceValues._seasonal = BW_L.seasonal_dungeons_section
+			table.insert(instanceSorting, seasonalIndex, "_seasonal")
+		end
+		if numDungeons > 0 then
+			instanceValues._dungeons = BW_L.expansion_dungeons_section
+			table.insert(instanceSorting, dungeonsIndex, "_dungeons")
+		end
+		if numRaids > 0 then
+			instanceValues._raids = BW_L.raids_section
+			table.insert(instanceSorting, 1, "_raids")
+		end
+
 		return instanceValues
+	end
+
+	-- Dropdown with the headers disabled
+	local function registerInstanceDropdown()
+		local Type, Version = "TranscriptorInstanceDropdown", 1
+		local AceGUI = LibStub("AceGUI-3.0", true)
+
+		local function SetList(self, ...)
+			self:DropdownSetList(...)
+			self:SetItemDisabled("_raids", true)
+			self:SetItemDisabled("_dungeons", true)
+			self:SetItemDisabled("_seasonal", true)
+		end
+
+		local function Constructor()
+			local dropdown = AceGUI:Create("Dropdown")
+			dropdown.type = Type
+			-- AceGUI:Create runs OnAcquire again for our type, which makes a new pullout
+			AceGUI:Release(dropdown.pullout)
+			dropdown.pullout = nil
+			dropdown.DropdownSetList = dropdown.SetList
+			dropdown.SetList = SetList
+			return dropdown
+		end
+		AceGUI:RegisterWidgetType(Type, Constructor, Version)
 	end
 
 	function GetOptions()
@@ -379,6 +431,11 @@ do
 		local count = 0
 		for _ in next, logs do
 			count = count + 1
+		end
+
+		if registerInstanceDropdown then
+			registerInstanceDropdown()
+			registerInstanceDropdown = nil
 		end
 
 		UpdateAddOnMemoryUsage()
@@ -425,7 +482,7 @@ do
 					values = getInstanceValues,
 					sorting = function() return instanceSorting end,
 					disabled = function() return plugin.db.global.enable ~= "instance" end,
-					control = "Dropdown",
+					control = "TranscriptorInstanceDropdown",
 					width = "relative",
 					relWidth = 0.6,
 					order = 3,
