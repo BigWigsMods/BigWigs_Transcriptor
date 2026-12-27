@@ -171,6 +171,8 @@ L["Clear All"] = true
 L["In Raids"] = true
 L["In Dungeons"] = true
 L["Specific Instances"] = true
+L["Record entire instance"] = true
+L["Start Transcriptor logging when you enter a selected instance and stop when you leave it."] = true
 
 L.win = " |cff20ff20" .. _G.WIN .. "|r"
 L.failed = " |cffff2020" .. _G.FAILED .. "|r"
@@ -184,6 +186,7 @@ plugin.defaultDB = {
 plugin.defaultGlobalDB = {
 	enable = "none",
 	instances = defaultInstances,
+	entireInstance = false,
 	onpull = false,
 	details = false,
 	delete = false,
@@ -423,6 +426,10 @@ do
 		local mem = GetAddOnMemoryUsage("Transcriptor") / 1000
 		mem = ("|cff%s%.01f MB|r"):format(mem > 60 and "ff2020" or "ffd200", mem)
 
+		local function isRecordingEntireInstance()
+			return plugin.db.global.enable == "instance" and plugin.db.global.entireInstance
+		end
+
 		local options = {
 			name = L["Transcriptor"],
 			type = "group",
@@ -459,7 +466,12 @@ do
 							return plugin.db.global.instances[key]
 						end
 					end,
-					set = function(_, key, value) plugin.db.global.instances[key] = value or nil end,
+					set = function(_, key, value)
+						plugin.db.global.instances[key] = value or nil
+						if isRecordingEntireInstance() then
+							plugin:PLAYER_ENTERING_WORLD()
+						end
+					end,
 					values = getInstanceValues,
 					sorting = function() return instanceSorting end,
 					disabled = function() return plugin.db.global.enable ~= "instance" end,
@@ -468,15 +480,26 @@ do
 					relWidth = 0.6,
 					order = 3,
 				},
+				entireInstance = {
+					type = "toggle",
+					name = L["Record entire instance"],
+					desc = L["Start Transcriptor logging when you enter a selected instance and stop when you leave it."],
+					get = get,
+					set = set_reboot,
+					hidden = function() return plugin.db.global.enable ~= "instance" end,
+					width = "full",
+					order = 4,
+				},
 				onpull = {
 					type = "toggle",
 					name = L["Start with pull timer"],
 					desc = L["Start Transcriptor logging from a pull timer at two seconds remaining."],
 					get = get,
 					set = set_reboot,
+					disabled = isRecordingEntireInstance,
 					width = "relative",
 					relWidth = 0.3,
-					order = 4,
+					order = 5,
 				},
 				delete = {
 					type = "toggle",
@@ -484,9 +507,10 @@ do
 					desc = L["Automatically delete logs shorter than 30 seconds."],
 					get = get,
 					set = set,
+					disabled = isRecordingEntireInstance,
 					width = "relative",
 					relWidth = 0.3,
-					order = 5,
+					order = 6,
 				},
 				keep = {
 					type = "range",
@@ -494,10 +518,11 @@ do
 					desc = L["Number of logs to keep for each encounter and difficulty, preferring the latest kills and then the longest attempts. Set to 0 to keep all logs."],
 					get = get,
 					set = set,
+					disabled = isRecordingEntireInstance,
 					min = 0, softMax = 10, max = 50, step = 1,
 					width = "relative",
 					relWidth = 0.3,
-					order = 6,
+					order = 7,
 				},
 				details = {
 					type = "toggle",
@@ -508,7 +533,7 @@ do
 					hidden = BigWigsLoader.isModern,
 					width = "relative",
 					relWidth = 0.3,
-					order = 7,
+					order = 8,
 				},
 				clear = {
 					type = "execute",
@@ -516,7 +541,7 @@ do
 					func = delete,
 					hidden = function() return not next(logs) end,
 					width = "full",
-					order = 8,
+					order = 9,
 				},
 				size = {
 					type = "description",
@@ -524,7 +549,7 @@ do
 					fontSize = "medium",
 					hidden = function() return not next(logs) end,
 					width = "full",
-					order = 9,
+					order = 10,
 				},
 				-- part of the zone tree
 				ignoredEvents = {
@@ -587,7 +612,7 @@ do
 				options.args[zone] = {
 					type = "group",
 					name = zone,
-					order = 10,
+					order = 11,
 					args = {},
 				}
 			end
@@ -665,7 +690,11 @@ function plugin:OnPluginEnable()
 		TranscriptDB = {}
 	end
 
-	if self.db.global.enable ~= "none" then
+	if self.db.global.enable == "instance" and self.db.global.entireInstance then
+		self:RegisterEvent("PLAYER_ENTERING_WORLD")
+		self:RegisterEvent("PLAYER_LEAVING_WORLD")
+		self:PLAYER_ENTERING_WORLD()
+	elseif self.db.global.enable ~= "none" then
 		if self.db.global.onpull then
 			self:RegisterMessage("BigWigs_StartPull")
 			self:RegisterMessage("BigWigs_StopPull")
@@ -740,6 +769,19 @@ do
 	end
 end
 
+function plugin:PLAYER_ENTERING_WORLD()
+	local _, _, _, _, _, _, _, instanceId = GetInstanceInfo()
+	if self.db.global.instances[instanceId] then
+		self:Start()
+	elseif logging then
+		self:Stop()
+	end
+end
+
+function plugin:PLAYER_LEAVING_WORLD()
+	self:Stop()
+end
+
 function plugin:ENCOUNTER_START()
 	self:Start()
 end
@@ -772,7 +814,7 @@ function plugin:Start()
 	end
 	if not Transcriptor:IsLogging() then
 		Transcriptor:StartLog()
-		logging = true
+		logging = (enable == "instance" and self.db.global.entireInstance) and "instance" or true
 	end
 end
 
@@ -787,10 +829,12 @@ end
 --end
 
 function plugin:Stop(silent)
+	local isEntireInstance = logging == "instance" or (self.db.global.enable == "instance" and self.db.global.entireInstance)
 	logging = nil
 	if not Transcriptor:IsLogging() then return end
 
 	local logName = Transcriptor:StopLog()
+	if isEntireInstance then return end
 
 	if self.db.global.delete and logName then
 		local log = Transcriptor:Get(logName)
